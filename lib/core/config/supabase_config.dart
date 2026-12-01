@@ -10,7 +10,7 @@ class SupabaseConfig {
     await dotenv.load(fileName: '.env');
 
     final url = dotenv.env['SUPABASE_URL'] ?? '';
-    final anonKey = dotenv.env['SUPABASE_ANON_KEY'] ?? '';
+    final anonKey = dotenv.env['SUPABASE_PUBLISHABLE_KEY'] ?? '';
 
     if (url.isEmpty || anonKey.isEmpty) {
       throw Exception(
