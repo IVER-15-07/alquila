@@ -1,6 +1,6 @@
 // lib/feature/properties/views/property_create_view.dart
 import 'package:flutter/material.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_colors.dart';
 
 class PropertyCreateView extends StatelessWidget {
   const PropertyCreateView({super.key});

@@ -2,20 +2,27 @@
 class AppRoutes {
   AppRoutes._();
 
-  // Rutas principales (Shell con barra inferior)
-  static const String properties = '/properties';
-  static const String reports = '/reports';
-  static const String requests = '/requests';
+  // --- ROL EXPLORER (Shell Explorer) ---
+  static const String home = '/home';
+  static const String explore = '/explore';
+  static const String favorites = '/favorites';
   static const String notifications = '/notifications';
   static const String profile = '/profile';
 
-  // Rutas secundarias (Pantalla completa, ocultan barra inferior)
-  static const String propertyCreate = '/properties/create';
-  static const String propertyEdit = '/properties/edit/:id';
-  static const String propertyDetail = '/properties/:id';
+  // --- ROL AGENTE (Shell Agente) ---
+  static const String agentProperties = '/agent/properties';
+  static const String agentReports = '/agent/reports';
+  static const String agentRequests = '/agent/requests';
+  static const String agentNotifications = '/agent/notifications';
+  static const String agentProfile = '/agent/profile';
+
+  // --- RUTAS SECUNDARIAS (Pantalla completa, ocultan barra inferior) ---
+  static const String propertyCreate = '/agent/properties/create';
+  static const String propertyEdit = '/agent/properties/edit/:id';
+  static const String propertyDetail = '/property/:id';
   static const String settings = '/settings';
 
-  // Helpers para navegación con parámetros
-  static String propertyDetailPath(String id) => '/properties/$id';
-  static String propertyEditPath(String id) => '/properties/edit/$id';
+  // Helpers
+  static String propertyDetailPath(String id) => '/property/$id';
+  static String propertyEditPath(String id) => '/agent/properties/edit/$id';
 }
