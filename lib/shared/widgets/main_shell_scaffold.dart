@@ -1,13 +1,13 @@
 // lib/shared/widgets/main_shell_scaffold.dart
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/constants/app_routes.dart';
 import '../../core/theme/app_colors.dart';
 import '../../providers/role_provider.dart';
 
-class MainShellScaffold extends ConsumerWidget {
+class MainShellScaffold extends StatefulWidget {
   const MainShellScaffold({
     super.key,
     required this.navigationShell,
@@ -19,72 +19,113 @@ class MainShellScaffold extends ConsumerWidget {
   final AppRole role;
   final int unreadNotifications;
 
+  @override
+  State<MainShellScaffold> createState() => _MainShellScaffoldState();
+}
+
+class _MainShellScaffoldState extends State<MainShellScaffold> {
+  DateTime? _lastBackPress;
+
+  int get unreadNotifications => widget.unreadNotifications;
+
   void _onTap(int index) {
-    navigationShell.goBranch(
+    _lastBackPress = null;
+    widget.navigationShell.goBranch(
       index,
-      initialLocation: index == navigationShell.currentIndex,
+      initialLocation: index == widget.navigationShell.currentIndex,
     );
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final isExplorer = role == AppRole.explorer;
+  Widget build(BuildContext context) {
+    final isExplorer = widget.role == AppRole.explorer;
+    final navigationShell = widget.navigationShell;
     // En Explorer pestaña 0 (Inicio) no lleva AppBar azul superior
     final showTopAppBar = !(isExplorer && navigationShell.currentIndex == 0);
 
-    return Scaffold(
-      backgroundColor: AppColors.scaffoldBg,
-      appBar: showTopAppBar
-          ? AppBar(
-              backgroundColor: AppColors.primary,
-              foregroundColor: AppColors.onPrimary,
-              elevation: 0,
-              titleSpacing: 16,
-              title: const Row(
-                children: [
-                  Icon(Icons.home_rounded, size: 26),
-                  SizedBox(width: 8),
-                  Text(
-                    'HabitaYa',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 20,
-                      letterSpacing: 0.2,
+    return PopScope<Object?>(
+      canPop: context.canPop(),
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+
+        if (navigationShell.currentIndex != 0) {
+          _onTap(0);
+          return;
+        }
+
+        final now = DateTime.now();
+        final previousPress = _lastBackPress;
+        if (previousPress == null ||
+            now.difference(previousPress) > const Duration(seconds: 2)) {
+          _lastBackPress = now;
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              const SnackBar(
+                content: Text('Presiona Atrás otra vez para salir'),
+                duration: Duration(seconds: 2),
+              ),
+            );
+          return;
+        }
+
+        _lastBackPress = null;
+        SystemNavigator.pop();
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.scaffoldBg,
+        appBar: showTopAppBar
+            ? AppBar(
+                backgroundColor: AppColors.primary,
+                foregroundColor: AppColors.onPrimary,
+                elevation: 0,
+                titleSpacing: 16,
+                title: const Row(
+                  children: [
+                    Icon(Icons.home_rounded, size: 26),
+                    SizedBox(width: 8),
+                    Text(
+                      'HabitaYa',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 20,
+                        letterSpacing: 0.2,
+                      ),
+                    ),
+                  ],
+                ),
+                actions: [
+                  Padding(
+                    padding: const EdgeInsets.only(right: 12),
+                    child: IconButton(
+                      onPressed: () => context.push(AppRoutes.settings),
+                      style: IconButton.styleFrom(
+                        backgroundColor: Colors.white.withValues(alpha: 0.16),
+                      ),
+                      icon: const Icon(Icons.settings_rounded, size: 22),
+                      tooltip: 'Configuración',
                     ),
                   ),
                 ],
-              ),
-              actions: [
-                Padding(
-                  padding: const EdgeInsets.only(right: 12),
-                  child: IconButton(
-                    onPressed: () => context.push(AppRoutes.settings),
-                    style: IconButton.styleFrom(
-                      backgroundColor: Colors.white.withValues(alpha: 0.16),
-                    ),
-                    icon: const Icon(Icons.settings_rounded, size: 22),
-                    tooltip: 'Configuración',
-                  ),
-                ),
-              ],
-            )
-          : null,
-      body: navigationShell,
-      bottomNavigationBar: Container(
-        decoration: const BoxDecoration(
-          color: AppColors.cardBg,
-          border: Border(top: BorderSide(color: AppColors.border, width: 1)),
-        ),
-        child: NavigationBar(
-          height: 68,
-          backgroundColor: AppColors.cardBg,
-          indicatorColor: AppColors.primary.withValues(alpha: 0.12),
-          selectedIndex: navigationShell.currentIndex,
-          onDestinationSelected: _onTap,
-          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-          destinations: isExplorer
-              ? _explorerDestinations()
-              : _agentDestinations(),
+              )
+            : null,
+        body: navigationShell,
+        bottomNavigationBar: Container(
+          decoration: const BoxDecoration(
+            color: AppColors.cardBg,
+            border: Border(top: BorderSide(color: AppColors.border, width: 1)),
+          ),
+          child: NavigationBar(
+            height: 68,
+            backgroundColor: AppColors.cardBg,
+            indicatorColor: AppColors.primary.withValues(alpha: 0.12),
+            selectedIndex: navigationShell.currentIndex,
+            onDestinationSelected: _onTap,
+            labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+            destinations: isExplorer
+                ? _explorerDestinations()
+                : _agentDestinations(),
+          ),
         ),
       ),
     );
@@ -103,13 +144,19 @@ class MainShellScaffold extends ConsumerWidget {
         label: 'Explorar',
       ),
       const NavigationDestination(
-        icon: Icon(Icons.favorite_border_rounded, color: AppColors.textSecondary),
+        icon: Icon(
+          Icons.favorite_border_rounded,
+          color: AppColors.textSecondary,
+        ),
         selectedIcon: Icon(Icons.favorite_rounded, color: AppColors.primary),
         label: 'Favoritos',
       ),
       _notificationDestination(),
       const NavigationDestination(
-        icon: Icon(Icons.person_outline_rounded, color: AppColors.textSecondary),
+        icon: Icon(
+          Icons.person_outline_rounded,
+          color: AppColors.textSecondary,
+        ),
         selectedIcon: Icon(Icons.person_rounded, color: AppColors.primary),
         label: 'Perfil',
       ),
@@ -135,7 +182,10 @@ class MainShellScaffold extends ConsumerWidget {
       ),
       _notificationDestination(),
       const NavigationDestination(
-        icon: Icon(Icons.person_outline_rounded, color: AppColors.textSecondary),
+        icon: Icon(
+          Icons.person_outline_rounded,
+          color: AppColors.textSecondary,
+        ),
         selectedIcon: Icon(Icons.person_rounded, color: AppColors.primary),
         label: 'Perfil',
       ),

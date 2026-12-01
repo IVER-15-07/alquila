@@ -85,6 +85,16 @@ class _LoginViewState extends ConsumerState<LoginView> {
 
   @override
   Widget build(BuildContext context) {
+    final requestedLocation = GoRouterState.of(context)
+        .uri
+        .queryParameters['redirect'];
+    final registerLocation = Uri(
+      path: AppRoutes.register,
+      queryParameters: requestedLocation == null
+          ? null
+          : {'redirect': requestedLocation},
+    ).toString();
+
     return Scaffold(
       backgroundColor: AppColors.scaffoldBg,
       body: SafeArea(
@@ -248,7 +258,7 @@ class _LoginViewState extends ConsumerState<LoginView> {
                       TextButton(
                         onPressed: _isLoading
                             ? null
-                            : () => context.push(AppRoutes.register),
+                            : () => context.push(registerLocation),
                         child: const Text(
                           'Regístrate',
                           style: TextStyle(
@@ -258,6 +268,15 @@ class _LoginViewState extends ConsumerState<LoginView> {
                         ),
                       ),
                     ],
+                  ),
+                  TextButton(
+                    onPressed: _isLoading
+                        ? null
+                        : () => context.go(AppRoutes.home),
+                    child: const Text(
+                      'Seguir explorando sin iniciar sesión',
+                      style: TextStyle(color: AppColors.textSecondary),
+                    ),
                   ),
                 ],
               ),

@@ -17,6 +17,7 @@ import '../../feature/agent/reports/views/reports_view.dart';
 import '../../feature/agent/requests/views/requests_view.dart';
 import '../../providers/data_providers.dart';
 import '../../providers/role_provider.dart';
+import '../../shared/widgets/guest_access_view.dart';
 import '../../shared/widgets/main_shell_scaffold.dart';
 import '../constants/app_routes.dart';
 
@@ -25,6 +26,15 @@ final _rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
 final appRouterProvider = Provider<GoRouter>((ref) {
   final role = ref.watch(userRoleProvider);
   final authState = ref.watch(authStateProvider);
+  final profileAsync = ref.watch(currentProfileProvider);
+  final canUseAgentMode = profileAsync.when(
+    data: (profile) => profile?.isAgent ?? false,
+    loading: () => false,
+    error: (_, _) => false,
+  );
+  final activeRole = role == AppRole.agent && !canUseAgentMode
+      ? AppRole.explorer
+      : role;
   final currentUser =
       authState.value?.session?.user ??
       ref.read(supabaseClientProvider).auth.currentUser;
@@ -33,38 +43,60 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     navigatorKey: _rootNavigatorKey,
     initialLocation: isLoggedIn
-        ? (role == AppRole.explorer
-            ? AppRoutes.home
-            : AppRoutes.agentProperties)
-        : AppRoutes.login,
+        ? (activeRole == AppRole.explorer
+              ? AppRoutes.home
+              : AppRoutes.agentProperties)
+        : AppRoutes.home,
     redirect: (context, state) {
       final path = state.matchedLocation;
-      final isAuthRoute =
-          path == AppRoutes.login || path == AppRoutes.register;
+      final isAuthRoute = path == AppRoutes.login || path == AppRoutes.register;
 
-      // 1. Si NO ha iniciado sesión, solo puede ver login o register
+      // Los visitantes pueden explorar; las secciones personales requieren cuenta.
       if (!isLoggedIn) {
-        return isAuthRoute ? null : AppRoutes.login;
+        if (isAuthRoute) return null;
+
+        final canBrowseWithoutAccount =
+            path == AppRoutes.home ||
+            path == AppRoutes.explore ||
+            path == AppRoutes.favorites ||
+            path == AppRoutes.notifications ||
+            path == AppRoutes.profile ||
+            path.startsWith('/property/');
+        if (canBrowseWithoutAccount) return null;
+
+        return Uri(
+          path: AppRoutes.login,
+          queryParameters: {'redirect': state.uri.toString()},
+        ).toString();
       }
 
-      // 2. Si YA inició sesión e intenta ir a login/register, llévalo a su inicio
+      // Tras autenticarse, vuelve a la sección que solicitó, si es una ruta local.
       if (isAuthRoute) {
-        return role == AppRole.explorer
+        final requestedLocation = state.uri.queryParameters['redirect'];
+        if (requestedLocation != null &&
+            requestedLocation.startsWith('/') &&
+            !requestedLocation.startsWith('//') &&
+            requestedLocation != AppRoutes.login &&
+            requestedLocation != AppRoutes.register) {
+          return requestedLocation;
+        }
+
+        return activeRole == AppRole.explorer
             ? AppRoutes.home
             : AppRoutes.agentProperties;
       }
 
-      // 3. Rutas secundarias permitidas para ambos roles
+      // Rutas secundarias permitidas para ambos roles.
       if (path == AppRoutes.settings || path.startsWith('/property/')) {
         return null;
       }
 
-      // 4. Protección entre rol Explorer y rol Agente
-      if (role == AppRole.explorer && path.startsWith('/agent')) {
+      // Protección entre rol Explorer y rol Agente.
+      if (activeRole == AppRole.explorer && path.startsWith('/agent')) {
         return AppRoutes.home;
       }
 
-      if (role == AppRole.agent &&
+      if (activeRole == AppRole.agent &&
           (path == AppRoutes.home ||
               path == AppRoutes.explore ||
               path == AppRoutes.favorites ||
@@ -124,7 +156,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: AppRoutes.favorites,
                 name: 'explorer_favorites',
-                builder: (context, state) => const FavoritesView(),
+                builder: (context, state) => isLoggedIn
+                    ? const FavoritesView()
+                    : const GuestAccessView(
+                        icon: Icons.favorite_border_rounded,
+                        title: 'Tus propiedades favoritas',
+                        description: 'Inicia sesión para guardar propiedades y encontrarlas fácilmente después.',
+                      ),
               ),
             ],
           ),
@@ -133,7 +171,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: AppRoutes.notifications,
                 name: 'explorer_notifications',
-                builder: (context, state) => const NotificationsView(),
+                builder: (context, state) => isLoggedIn
+                    ? const NotificationsView()
+                    : const GuestAccessView(
+                        icon: Icons.notifications_none_rounded,
+                        title: 'Tus notificaciones',
+                        description: 'Inicia sesión para consultar tus avisos y novedades.',
+                      ),
               ),
             ],
           ),
@@ -142,7 +186,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: AppRoutes.profile,
                 name: 'explorer_profile',
-                builder: (context, state) => const ProfileView(),
+                builder: (context, state) => isLoggedIn
+                    ? const ProfileView()
+                    : const GuestAccessView(
+                        icon: Icons.person_outline_rounded,
+                        title: 'Tu perfil',
+                        description: 'Inicia sesión o crea una cuenta para ver tu perfil y solicitar el modo Agente.',
+                      ),
               ),
             ],
           ),
@@ -221,9 +271,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: _rootNavigatorKey,
         path: AppRoutes.settings,
         name: 'settings',
-        builder: (context, state) => const Scaffold(
-          body: Center(child: Text('Configuración')),
-        ),
+        builder: (context, state) =>
+            const Scaffold(body: Center(child: Text('Configuración'))),
       ),
     ],
   );
