@@ -21,11 +21,15 @@ class AuthRepository {
     return ProfileModel.fromJson(data);
   }
 
-  Future<void> signIn({
-    required String email,
-    required String password,
-  }) async {
+  Future<void> signIn({required String email, required String password}) async {
     await _service.signInWithEmail(email: email, password: password);
+  }
+
+  Future<void> signInWithGoogle() async {
+    final launched = await _service.signInWithGoogle();
+    if (!launched) {
+      throw Exception('No se pudo abrir el inicio de sesión con Google.');
+    }
   }
 
   Future<void> signUp({

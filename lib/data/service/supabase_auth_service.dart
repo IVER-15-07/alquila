@@ -13,9 +13,14 @@ class SupabaseAuthService {
     required String email,
     required String password,
   }) {
-    return _client.auth.signInWithPassword(
-      email: email,
-      password: password,
+    return _client.auth.signInWithPassword(email: email, password: password);
+  }
+
+  Future<bool> signInWithGoogle() {
+    return _client.auth.signInWithOAuth(
+      OAuthProvider.google,
+      redirectTo: 'io.supabase.alquila://login-callback/',
+      authScreenLaunchMode: LaunchMode.externalApplication,
     );
   }
 
@@ -43,9 +48,6 @@ class SupabaseAuthService {
 
   Future<void> assignAgentRole(String userId) async {
     // 3 = agent según la tabla public.roles
-    await _client.from('user_roles').upsert({
-      'user_id': userId,
-      'role_id': 3,
-    });
+    await _client.from('user_roles').upsert({'user_id': userId, 'role_id': 3});
   }
 }
