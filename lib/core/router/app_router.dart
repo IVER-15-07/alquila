@@ -3,15 +3,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/config/supabase_config.dart';
+import '../../feature/auth/views/login_view.dart';
+import '../../feature/auth/views/register_view.dart';
 import '../../feature/explorer/explorer/views/explore_view.dart';
 import '../../feature/explorer/favorites/views/favorites_view.dart';
 import '../../feature/explorer/home/views/home_view.dart';
-import '../../feature/agent/notifications/views/notifications_view.dart';
+import '../../feature/notifications/views/notifications_view.dart';
 import '../../feature/profile/views/profile_view.dart';
-import '../../feature/agent/properties/views/properties_view.dart';
-import '../../feature/agent/properties/views/property_create_view.dart';
-import '../../feature/agent/reports/views/reports_view.dart';
-import '../../feature/agent/requests/views/requests_view.dart';
+import '../../feature/properties/views/properties_view.dart';
+import '../../feature/properties/views/property_create_view.dart';
+import '../../feature/reports/views/reports_view.dart';
+import '../../feature/requests/views/requests_view.dart';
+import '../../providers/data_providers.dart';
 import '../../providers/role_provider.dart';
 import '../../shared/widgets/main_shell_scaffold.dart';
 import '../constants/app_routes.dart';
@@ -20,20 +24,42 @@ final _rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final role = ref.watch(userRoleProvider);
+  final authState = ref.watch(authStateProvider);
+  final currentUser =
+      authState.value?.session?.user ??
+      ref.read(supabaseClientProvider).auth.currentUser;
+  final isLoggedIn = currentUser != null;
 
   return GoRouter(
     navigatorKey: _rootNavigatorKey,
-    initialLocation: role == AppRole.explorer
-        ? AppRoutes.home
-        : AppRoutes.agentProperties,
+    initialLocation: isLoggedIn
+        ? (role == AppRole.explorer
+            ? AppRoutes.home
+            : AppRoutes.agentProperties)
+        : AppRoutes.login,
     redirect: (context, state) {
       final path = state.matchedLocation;
+      final isAuthRoute =
+          path == AppRoutes.login || path == AppRoutes.register;
 
-      // Rutas secundarias permitidas para ambos roles
+      // 1. Si NO ha iniciado sesión, solo puede ver login o register
+      if (!isLoggedIn) {
+        return isAuthRoute ? null : AppRoutes.login;
+      }
+
+      // 2. Si YA inició sesión e intenta ir a login/register, llévalo a su inicio
+      if (isAuthRoute) {
+        return role == AppRole.explorer
+            ? AppRoutes.home
+            : AppRoutes.agentProperties;
+      }
+
+      // 3. Rutas secundarias permitidas para ambos roles
       if (path == AppRoutes.settings || path.startsWith('/property/')) {
         return null;
       }
 
+      // 4. Protección entre rol Explorer y rol Agente
       if (role == AppRole.explorer && path.startsWith('/agent')) {
         return AppRoutes.home;
       }
@@ -51,7 +77,21 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     },
     routes: [
       // =========================================================
-      // 1. SHELL EXPLORER (Inicio, Explorar, Favoritos, Notif, Perfil)
+      // 0. RUTAS DE AUTENTICACIÓN
+      // =========================================================
+      GoRoute(
+        path: AppRoutes.login,
+        name: 'login',
+        builder: (context, state) => const LoginView(),
+      ),
+      GoRoute(
+        path: AppRoutes.register,
+        name: 'register',
+        builder: (context, state) => const RegisterView(),
+      ),
+
+      // =========================================================
+      // 1. SHELL EXPLORER
       // =========================================================
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
@@ -110,7 +150,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
 
       // =========================================================
-      // 2. SHELL AGENTE (Propiedades, Reportes, Solicitudes, Notif, Perfil)
+      // 2. SHELL AGENTE
       // =========================================================
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
@@ -169,7 +209,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
 
       // =========================================================
-      // 3. RUTAS FUERA DEL SHELL (Ocultan barra inferior)
+      // 3. RUTAS FUERA DEL SHELL
       // =========================================================
       GoRoute(
         parentNavigatorKey: _rootNavigatorKey,

@@ -2,6 +2,10 @@
 class AppRoutes {
   AppRoutes._();
 
+  // --- AUTENTICACIÓN ---
+  static const String login = '/login';
+  static const String register = '/register';
+
   // --- ROL EXPLORER (Shell Explorer) ---
   static const String home = '/home';
   static const String explore = '/explore';
